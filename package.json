@@ -8,9 +8,10 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "tauri": "tauri",
-    "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build",
+    "tauri": "node scripts/run-tauri.mjs",
+    "tauri:dev": "node scripts/run-tauri.mjs dev",
+    "tauri:dev:release": "node scripts/run-tauri.mjs dev --release",
+    "tauri:build": "node scripts/run-tauri.mjs build",
     "bench:psd": "node scripts/benchmark-compare.mjs"
   },
   "dependencies": {
