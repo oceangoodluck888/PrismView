@@ -89,7 +89,24 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: "PrismView v__VERSION__"
-          releaseBody: "PrismView 跨平台安装包已自动构建完成，普通用户直接下载对应系统安装包即可使用，无需安装 Rust 或 Node.js。"
+          releaseBody: |
+            ## PrismView v__VERSION__
+
+            跨平台桌面看图与超大 PSD 资产管理工具（Rust + Tauri 2 + React 19），下载对应系统安装包即可直接使用，无需安装 Rust 或 Node.js。
+
+            ### 📦 安装包选择指南
+            - **Windows (x64)**：推荐下载 `PrismView___VERSION___x64-setup.exe`（或 `.msi` 安装包）
+            - **macOS (Apple Silicon & Intel 通用版)**：下载 `PrismView___VERSION___universal.dmg`
+            - **Linux (x64)**：按发行版下载 `.deb` / `.rpm` / `.AppImage`
+
+            ### ⚠️ 首次运行提示
+            - **Windows**：若 SmartScreen 拦截，点击「更多信息」→「仍要运行」。
+            - **macOS**：拖入「应用程序」后若提示「已损坏/无法验证开发者」，在终端运行：
+              ```bash
+              xattr -cr /Applications/PrismView.app
+              ```
+
+            完整更新内容请查看 [CHANGELOG.md](https://github.com/oceangoodluck888/PrismView/blob/main/CHANGELOG.md)。
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
