@@ -1,13 +1,13 @@
 [package]
 name = "imagetools"
-version = "1.0.2"
+version = "1.0.3"
 description = "High-performance cross-platform desktop image and PSD browser"
 edition = "2021"
 default-run = "imagetools"
 
 [lib]
 name = "imagetools_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+crate-type = ["rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -30,12 +30,14 @@ urlencoding = "2.1"
 dirs = "5"
 parking_lot = "0.12"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"
 
 [profile.dev]
 incremental = true
+debug = "line-tables-only"
 
 # Optimize all dependencies in dev mode so image/PSD decoding runs at near-release speed
 # while incremental rebuilds of our own code stay ~2-4 seconds

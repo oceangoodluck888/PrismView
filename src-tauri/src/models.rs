@@ -251,3 +251,30 @@ pub struct ApplyAssociationResult {
     pub needs_system_confirm_extensions: Vec<String>,
     pub message: String,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateInfo {
+    pub has_update: bool,
+    pub current_version: String,
+    pub latest_version: String,
+    pub release_name: String,
+    pub release_notes: String,
+    pub release_url: String,
+    pub published_at: Option<String>,
+    pub asset_name: Option<String>,
+    pub asset_url: Option<String>,
+    pub asset_size: Option<u64>,
+    pub can_auto_install: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateProgressEvent {
+    pub stage: String, // "downloading" | "verifying" | "installing" | "done" | "cancelled" | "error"
+    pub downloaded_bytes: u64,
+    pub total_bytes: Option<u64>,
+    pub percent: f32,
+    pub speed_bps: u64,
+    pub message: String,
+}

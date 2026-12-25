@@ -17,6 +17,8 @@ import {
   ScanBatchEvent,
   ScanDoneEvent,
   ScanStarted,
+  UpdateInfo,
+  UpdateProgressEvent,
   VisualIndexProgress,
   VisualIndexState,
   VisualSearchResult,
@@ -88,6 +90,20 @@ export const api = {
   applyFileAssociations: (extensions: string[]) =>
     invoke<ApplyAssociationResult>("apply_file_associations", { extensions }),
   openSystemDefaultApps: () => invoke<void>("open_system_default_apps"),
+  getAppVersion: () => invoke<string>("get_app_version"),
+  checkForUpdates: () => invoke<UpdateInfo>("check_for_updates"),
+  downloadAndInstallUpdate: (
+    assetUrl: string,
+    assetName: string,
+    expectedSize: number | null
+  ) =>
+    invoke<string>("download_and_install_update", {
+      assetUrl,
+      assetName,
+      expectedSize,
+    }),
+  cancelUpdateDownload: () => invoke<void>("cancel_update_download"),
+  openReleaseUrl: (url: string) => invoke<void>("open_release_url", { url }),
 
   resolveFavorites: (paths: string[]) =>
     invoke<FavoritesResolveResult>("resolve_favorites", { paths }),
@@ -136,4 +152,6 @@ export const api = {
     listen<VisualIndexProgress>("visual:progress", (e) => cb(e.payload)),
   onOpenFile: (cb: (path: string) => void): Promise<UnlistenFn> =>
     listen<string>("app:open-file", (e) => cb(e.payload)),
+  onUpdateProgress: (cb: (payload: UpdateProgressEvent) => void): Promise<UnlistenFn> =>
+    listen<UpdateProgressEvent>("update:progress", (e) => cb(e.payload)),
 };

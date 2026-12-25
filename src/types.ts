@@ -208,6 +208,30 @@ export interface AppSettings {
   bgOpacity: number;
   bgBlur: number;
   recursiveScan: boolean;
+  autoCheckUpdates: boolean;
+}
+
+export interface UpdateInfo {
+  hasUpdate: boolean;
+  currentVersion: string;
+  latestVersion: string;
+  releaseName: string;
+  releaseNotes: string;
+  releaseUrl: string;
+  publishedAt: string | null;
+  assetName: string | null;
+  assetUrl: string | null;
+  assetSize: number | null;
+  canAutoInstall: boolean;
+}
+
+export interface UpdateProgressEvent {
+  stage: "downloading" | "verifying" | "installing" | "done" | "cancelled" | "error";
+  downloadedBytes: number;
+  totalBytes: number | null;
+  percent: number;
+  speedBps: number;
+  message: string;
 }
 
 export interface ExtensionAssociation {

@@ -14,6 +14,7 @@ PrismView 采用 **Tauri 2 (Rust 后端) + React 19 (TypeScript 前端)** 分层
   - `scanner.rs`：独立 OS 线程运行 `WalkDir` 遍历与顺序 `stat`（完全隔离全局 Rayon 池），首批 80 张或满 120ms 立即推送 `scan:batch`，后续每 800 张或 120ms 流式推送，并带 `catch_unwind` 兜底保证必发 `scan:done`；`imagesize` 仅读文件头获取宽高。
   - `psd.rs`：自研高速 PSD/PSB 解析器，`O(1)` 跳过 Layer & Mask 段（仅探测图层数正负以识别复合透明通道）直达 Image Data 合成段；支持 RGB/RGBA（白底反预乘）/CMYK/灰度/索引色、8-bit/16-bit、RAW/PackBits RLE；80MP 以内单次顺序读入 + Rayon 全核并行解码并写入内存 LRU（最多 4 张 / 384MB，含单飞锁）；>80MP 超大图自动走 RLE 索引缓存与条带批量解码；内置多线程固定点数区域缩图器。
   - `file_assoc.rs`：跨平台默认打开方式管理（Windows 无需管理员权限写入 `HKCU` `Capabilities`/`RegisteredApplications`/`ProgID` 并调用 `ShellExecuteW` 直达系统默认应用页；Linux 通过 `xdg-mime` + `mimeapps.list` + 用户级 `.thumbnailer` 管理；macOS 配合 `Info.plist` `fileAssociations` 与 `RunEvent::Opened`）。
+  - `updater.rs`：基于 `reqwest + rustls-tls` 的跨平台更新检测与流式下载安装器，仅允许官方 GitHub 仓库与 CDN 来源，下载至系统临时目录校验后自动拉起安装（Windows NSIS `/P /R` 被动升级并重启、macOS 打开 `.dmg`、Linux AppImage 原地替换或 `xdg-open`）。
   - `thumbnail_cli.rs`：命令行无界面快速缩略图入口（`--thumbnail <size> <input> <output>`），供 Linux Freedesktop 文件管理器（Nautilus / Dolphin / Thunar 等）生成 PSD 与全格式缩略图。
   - `thumb_cache.rs`：基于 `SHA-256(path | size | mtime | tag)` 的 256 分片磁盘缓存，默认上限 2 GB。
   - `duplicates.rs`：体积分组 → 4KB 首尾快哈希 → `BLAKE3` 全量哈希 + 64-bit `dHash` 汉明距离聚类。

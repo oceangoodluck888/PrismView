@@ -8,8 +8,9 @@ import {
   ExternalLink,
   CheckCircle2,
   AlertCircle,
+  Download,
 } from "lucide-react";
-import { AppSettings, CacheStats, Density, FileAssociationState } from "../types";
+import { AppSettings, CacheStats, Density, FileAssociationState, UpdateInfo } from "../types";
 import { api } from "../api";
 import { formatBytes } from "../utils/format";
 
@@ -18,6 +19,7 @@ interface SettingsModalProps {
   onChange: (next: AppSettings) => void;
   onCacheCleared: () => void;
   onNotify?: (msg: string) => void;
+  onUpdateFound?: (info: UpdateInfo) => void;
   onClose: () => void;
 }
 
@@ -28,10 +30,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onChange,
   onCacheCleared,
   onNotify,
+  onUpdateFound,
   onClose,
 }) => {
   const [cacheStats, setCacheStats] = useState<CacheStats | null>(null);
   const [clearing, setClearing] = useState(false);
+
+  const [appVersion, setAppVersion] = useState<string>("");
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateCheckMsg, setUpdateCheckMsg] = useState<string | null>(null);
 
   const [assocState, setAssocState] = useState<FileAssociationState | null>(null);
   const [selectedExts, setSelectedExts] = useState<Set<string>>(() => new Set());
@@ -65,7 +72,30 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   useEffect(() => {
     loadStats();
     loadAssociations(true);
+    api.getAppVersion().then(setAppVersion).catch(() => null);
   }, [loadAssociations]);
+
+  const handleManualCheckUpdate = async () => {
+    setCheckingUpdate(true);
+    setUpdateCheckMsg(null);
+    try {
+      const info = await api.checkForUpdates();
+      if (info.hasUpdate) {
+        setUpdateCheckMsg(`发现新版本 v${info.latestVersion}`);
+        onUpdateFound?.(info);
+      } else {
+        const msg = `当前已是最新版本 (v${info.currentVersion})`;
+        setUpdateCheckMsg(msg);
+        onNotify?.(msg);
+      }
+    } catch (e) {
+      const msg = String(e);
+      setUpdateCheckMsg(msg);
+      onNotify?.(msg);
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   // Auto-refresh OS association status when user returns from Windows System Default Apps
   useEffect(() => {
@@ -501,6 +531,43 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <Trash2 size={14} />
               {clearing ? "正在清理..." : "一键清空磁盘缓存"}
             </button>
+          </div>
+
+          <div className="panel-card">
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+                <Download size={15} color="var(--accent-hover)" />
+                <span style={{ fontWeight: 600, fontSize: 13 }}>软件版本与自动更新</span>
+                {appVersion && <span className="badge">v{appVersion}</span>}
+              </div>
+              <button
+                className="btn btn-primary"
+                disabled={checkingUpdate}
+                onClick={handleManualCheckUpdate}
+              >
+                <RefreshCw size={13} />
+                {checkingUpdate ? "正在检查..." : "立即检查更新"}
+              </button>
+            </div>
+            <label
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                fontSize: 12.5,
+                cursor: "pointer",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={settings.autoCheckUpdates}
+                onChange={(e) => onChange({ ...settings, autoCheckUpdates: e.target.checked })}
+              />
+              启动时自动检测 GitHub 新版本并弹窗提醒
+            </label>
+            {updateCheckMsg && (
+              <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>{updateCheckMsg}</div>
+            )}
           </div>
         </div>
 

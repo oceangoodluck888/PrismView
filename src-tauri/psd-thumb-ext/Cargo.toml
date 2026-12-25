@@ -1,6 +1,6 @@
 [package]
 name = "prismview_psd_thumb"
-version = "1.0.2"
+version = "1.0.3"
 edition = "2021"
 description = "Windows Explorer IThumbnailProvider COM extension for PrismView PSD thumbnails"
 

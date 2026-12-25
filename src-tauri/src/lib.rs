@@ -6,19 +6,20 @@ pub mod psd;
 pub mod scanner;
 pub mod thumb_cache;
 pub mod thumbnail_cli;
+mod updater;
 mod visual_index;
 
 use models::{
     ApplyAssociationResult, BatchRenameOptions, BatchRenamePreviewItem, BatchRenamePreviewResult,
     CacheStats, DuplicateScanResult, FavoritesResolveResult, FileAssociationState, FileOpResult,
-    ImageItem, ImageMetadata, PsdInfo, RenameResult, ScanStarted, VisualIndexState,
+    ImageItem, ImageMetadata, PsdInfo, RenameResult, ScanStarted, UpdateInfo, VisualIndexState,
     VisualSearchResult,
 };
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use tauri::{AppHandle, State};
 use thumb_cache::ThumbCache;
@@ -28,6 +29,7 @@ struct AppState {
     thumb_cache: Arc<ThumbCache>,
     visual_index: Arc<VisualIndexManager>,
     active_scan_id: Arc<AtomicU64>,
+    update_cancel_flag: Arc<AtomicBool>,
     initial_file: Option<String>,
 }
 
@@ -404,6 +406,44 @@ fn open_system_default_apps() -> Result<(), String> {
     file_assoc::open_system_default_apps()
 }
 
+#[tauri::command]
+fn get_app_version() -> String {
+    updater::current_version().to_string()
+}
+
+#[tauri::command]
+async fn check_for_updates() -> Result<UpdateInfo, String> {
+    tauri::async_runtime::spawn_blocking(updater::check_for_updates)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn download_and_install_update(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    asset_url: String,
+    asset_name: String,
+    expected_size: Option<u64>,
+) -> Result<String, String> {
+    let cancel = Arc::clone(&state.update_cancel_flag);
+    tauri::async_runtime::spawn_blocking(move || {
+        updater::download_and_install_update(&app, cancel, asset_url, asset_name, expected_size)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn cancel_update_download(state: State<'_, AppState>) {
+    state.update_cancel_flag.store(true, Ordering::SeqCst);
+}
+
+#[tauri::command]
+fn open_release_url(url: String) -> Result<(), String> {
+    updater::open_release_url(&url)
+}
+
 pub fn run() {
     let thumb_cache = Arc::new(ThumbCache::new());
     let visual_index = Arc::new(VisualIndexManager::new());
@@ -425,6 +465,7 @@ pub fn run() {
         thumb_cache,
         visual_index,
         active_scan_id: Arc::new(AtomicU64::new(0)),
+        update_cancel_flag: Arc::new(AtomicBool::new(false)),
         initial_file,
     };
 
@@ -549,6 +590,11 @@ pub fn run() {
             get_file_associations,
             apply_file_associations,
             open_system_default_apps,
+            get_app_version,
+            check_for_updates,
+            download_and_install_update,
+            cancel_update_download,
+            open_release_url,
         ])
         .build(tauri::generate_context!())
         .expect("error while building ImageTools")

@@ -17,6 +17,7 @@ import {
   FileOpResult,
   FilterState,
   ImageItem,
+  UpdateInfo,
   ViewMode,
 } from "./types";
 import { api, rawImageUrl } from "./api";
@@ -31,6 +32,7 @@ import { DuplicatesView } from "./components/DuplicatesView";
 import { VisualSearchView } from "./components/VisualSearchView";
 import { BatchRenameModal } from "./components/BatchRenameModal";
 import { SettingsModal } from "./components/SettingsModal";
+import { UpdateModal } from "./components/UpdateModal";
 import { StatusBar } from "./components/StatusBar";
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -41,6 +43,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   bgOpacity: 0.22,
   bgBlur: 8,
   recursiveScan: true,
+  autoCheckUpdates: true,
 };
 
 function loadJson<T>(key: string, fallback: T): T {
@@ -96,11 +99,13 @@ export default function App() {
 
   const [showBatchRename, setShowBatchRename] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [pendingUpdate, setPendingUpdate] = useState<UpdateInfo | null>(null);
   const [pendingVisualQuery, setPendingVisualQuery] = useState<string | null>(null);
   const [cacheVersion, setCacheVersion] = useState(1);
   const [toast, setToast] = useState<string | null>(null);
 
   const requestedMetaRef = useRef<Set<string>>(new Set());
+  const autoUpdateCheckedRef = useRef(false);
 
   const notify = useCallback((msg: string) => {
     setToast(msg);
@@ -124,6 +129,31 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem("imagetools_recent_v1", JSON.stringify(recentFolders));
   }, [recentFolders]);
+
+  // Silent startup update check (2.5s delay so startup & direct file opening stay instantaneous)
+  useEffect(() => {
+    if (!settings.autoCheckUpdates || autoUpdateCheckedRef.current) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (cancelled || autoUpdateCheckedRef.current) return;
+      autoUpdateCheckedRef.current = true;
+      api
+        .checkForUpdates()
+        .then((info) => {
+          if (cancelled || !info.hasUpdate) return;
+          const skipped = localStorage.getItem("imagetools_skipped_update_v1");
+          if (skipped && skipped === info.latestVersion) return;
+          setPendingUpdate(info);
+        })
+        .catch(() => {
+          // Offline / rate-limited: fail silently on background startup check
+        });
+    }, 2500);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [settings.autoCheckUpdates]);
 
   const favoritesSet = useMemo(() => new Set(favorites), [favorites]);
 
@@ -751,7 +781,22 @@ export default function App() {
             notify("磁盘缓存已清空");
           }}
           onNotify={notify}
+          onUpdateFound={(info) => {
+            setShowSettings(false);
+            setPendingUpdate(info);
+          }}
           onClose={() => setShowSettings(false)}
+        />
+      )}
+
+      {pendingUpdate && (
+        <UpdateModal
+          info={pendingUpdate}
+          onSkipVersion={(ver) => {
+            localStorage.setItem("imagetools_skipped_update_v1", ver);
+            notify(`已跳过版本 v${ver}`);
+          }}
+          onClose={() => setPendingUpdate(null)}
         />
       )}
 

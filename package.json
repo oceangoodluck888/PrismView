@@ -1,6 +1,6 @@
 {
   "name": "prismview",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "type": "module",
   "description": "PrismView — High-performance cross-platform desktop image & PSD browser powered by Tauri v2 + Rust.",
