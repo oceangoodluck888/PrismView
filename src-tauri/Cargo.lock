@@ -1874,7 +1874,7 @@ checksum = "edcd27d72f2f071c64249075f42e205ff93c9a4c5f6c6da53e79ed9f9832c285"
 
 [[package]]
 name = "imagetools"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "blake3",
  "chrono",
