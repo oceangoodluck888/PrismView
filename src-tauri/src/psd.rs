@@ -1799,14 +1799,17 @@ mod tests {
 
     #[test]
     fn test_real_4000x3000_psd_speed_and_lossless_tiles() {
-        let sample = Path::new(r"C:\T3CODE\ImageTool\benchmark-100-psd\large_001_4000x3000_thumb.psd");
+        let Some(sample_path) = std::env::var_os("PRISMVIEW_BENCH_PSD") else {
+            return;
+        };
+        let sample = Path::new(&sample_path);
         if !sample.exists() {
             return;
         }
         let t0 = Instant::now();
         let header = StreamingPsd::open_header_only(sample).unwrap();
         let header_ms = t0.elapsed().as_secs_f64() * 1000.0;
-        assert_eq!((header.width, header.height), (4000, 3000));
+        assert!(header.width > 0 && header.height > 0);
         assert!(header.is_fast_path());
 
         let t1 = Instant::now();

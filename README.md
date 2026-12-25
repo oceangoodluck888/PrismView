@@ -148,7 +148,7 @@ npm run tauri:build
 PrismView/
 ├── .github/workflows/     # GitHub Actions 跨平台自动构建与发布工作流
 ├── docs/                  # 架构与数据隔离文档
-├── scripts/               # 图标生成与自动注入 Cargo PATH 的启动脚本
+├── scripts/               # 自动注入 Cargo PATH 的跨平台启动脚本
 ├── src/                   # React 19 + TypeScript 前端界面
 │   ├── components/        # 虚拟画廊、高清灯箱、底栏、查重、搜图、设置等组件
 │   ├── utils/             # 筛选排序与格式化工具

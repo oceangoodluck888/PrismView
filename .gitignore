@@ -29,6 +29,16 @@ gemini-code-*.ps
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.sig
+*.secret
+id_rsa
+id_ed25519
 
 # Logs
 logs/
