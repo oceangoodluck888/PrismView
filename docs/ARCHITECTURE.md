@@ -24,6 +24,5 @@ PrismView 采用 **Tauri 2 (Rust 后端) + React 19 (TypeScript 前端)** 分层
    - 用户偏好（主题、密度、滚轮行为、背景图设置）、收藏夹与最近目录保存在本地 WebView `localStorage`，不生成仓库内配置文件。
 2. **零外部网络上传**：
    - 所有目录扫描、PSD 解码、重复图查重与视觉搜图均在本地离线完成，不向外部服务器上传图片或文件路径。
-3. **测试与压测隔离**：
-   - `npm run bench:psd` 生成的 100 张大图 PSD 统一放置在 `.local-bench/` 目录（已被 `.gitignore` 忽略），不会误提交到 Git 仓库。
-   - Rust 单元测试均在系统临时目录 (`std::env::temp_dir()`) 创建与清理测试样本。
+3. **测试隔离**：
+   - Rust 单元测试均在系统临时目录 (`std::env::temp_dir()`) 创建与清理测试样本，不污染项目仓库。

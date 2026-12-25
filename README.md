@@ -35,7 +35,7 @@
 | 缩略图与 PSD 预览缓存 | 系统缓存目录 `ImageTools/thumbs-v1`（Windows 为 `%LOCALAPPDATA%\ImageTools\thumbs-v1`） | 否（仓库外） |
 | 视觉搜图特征索引 | 系统缓存目录 `ImageTools/visual-index-v1.json` | 否（仓库外） |
 | 界面偏好、收藏夹、最近目录 | WebView `localStorage` | 否（仓库外） |
-| 本地压测素材与构建产物 | `.local-bench/`、`src-tauri/target/`、`dist/`、`node_modules/` | 否（已由 `.gitignore` 忽略） |
+| 构建产物与临时文件 | `src-tauri/target/`、`dist/`、`node_modules/` | 否（已由 `.gitignore` 忽略） |
 
 更详细的模块划分与数据流设计见 [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)。
 
@@ -44,7 +44,7 @@
 ```text
 ImageTools/
 ├── docs/                  # 架构与数据隔离文档
-├── scripts/               # 图标生成与 PSD 效率对比压测脚本
+├── scripts/               # 图标生成与跨平台启动脚本
 ├── src/                   # React 19 + TypeScript 前端界面
 │   ├── components/        # 虚拟画廊、灯箱、底栏、查重、搜图、设置等组件
 │   ├── utils/             # 筛选排序与格式化工具
@@ -54,7 +54,6 @@ ImageTools/
     ├── capabilities/      # Tauri 权限声明
     ├── icons/             # 应用图标资源
     └── src/
-        ├── bin/bench_psd.rs # 100 张大图 PSD 生成与性能基准测试工具
         ├── psd.rs         # 流式 PSD 解析、缩略图与瓦片解码器
         ├── thumb_cache.rs # SHA-256 分片磁盘缩略图缓存
         ├── scanner.rs     # 多线程流式目录扫描与文件头尺寸读取
@@ -83,14 +82,11 @@ npm run tauri:dev
 npx tauri dev --release
 ```
 
-### 运行单元测试与性能压测
+### 运行单元测试
 
 ```powershell
 # 运行 Rust 单元测试（含视觉特征提取与搜图校验）
 cargo test --manifest-path src-tauri/Cargo.toml
-
-# 生成 100 张 4000x3000 大图 PSD 到 .local-bench/ 并执行解码基准测试
-npm run bench:psd
 ```
 
 ### 构建桌面安装包

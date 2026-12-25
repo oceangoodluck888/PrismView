@@ -128,6 +128,8 @@ export default function App() {
 
   const openPath = useCallback(
     async (targetPath: string) => {
+      const nextScanId = activeScanIdRef.current + 1;
+      activeScanIdRef.current = nextScanId;
       try {
         setActiveTab("library");
         setImages([]);
@@ -135,18 +137,20 @@ export default function App() {
         setActivePath(null);
         setScanElapsedMs(null);
         requestedMetaRef.current.clear();
+        setScanning(true);
 
-        const started = await api.startScan(targetPath, settings.recursiveScan);
-        activeScanIdRef.current = started.scanId;
+        const started = await api.startScan(targetPath, settings.recursiveScan, nextScanId);
         pendingOpenImageRef.current = started.targetImagePath;
         setRootPath(started.rootPath);
-        setScanning(true);
 
         setRecentFolders((prev) => [
           started.rootPath,
           ...prev.filter((p) => p.toLowerCase() !== started.rootPath.toLowerCase()),
         ].slice(0, 12));
       } catch (e) {
+        if (activeScanIdRef.current === nextScanId) {
+          setScanning(false);
+        }
         notify(`打开路径失败: ${String(e)}`);
       }
     },

@@ -112,7 +112,7 @@ impl ThumbCache {
         max_h: u32,
     ) -> Result<(Vec<u8>, &'static str), String> {
         let (size, mtime) = Self::file_sig(path)?;
-        let key = Self::cache_key(path, size, mtime, &format!("psd-prev-{max_w}x{max_h}"));
+        let key = Self::cache_key(path, size, mtime, &format!("psd-prev-v2-{max_w}x{max_h}"));
         let shard = self.root.join(&key[0..2]);
         let jpg_path = shard.join(format!("{key}.jpg"));
         let png_path = shard.join(format!("{key}.png"));
@@ -142,29 +142,10 @@ impl ThumbCache {
         y: u32,
         w: u32,
         h: u32,
+        dst_w: Option<u32>,
+        dst_h: Option<u32>,
     ) -> Result<(Vec<u8>, &'static str), String> {
-        let (size, mtime) = Self::file_sig(path)?;
-        let key = Self::cache_key(path, size, mtime, &format!("psd-tile-{x}-{y}-{w}x{h}"));
-        let shard = self.root.join(&key[0..2]);
-        let jpg_path = shard.join(format!("{key}.jpg"));
-        let png_path = shard.join(format!("{key}.png"));
-
-        if let Ok(bytes) = fs::read(&jpg_path) {
-            if !bytes.is_empty() {
-                return Ok((bytes, "image/jpeg"));
-            }
-        }
-        if let Ok(bytes) = fs::read(&png_path) {
-            if !bytes.is_empty() {
-                return Ok((bytes, "image/png"));
-            }
-        }
-
-        let (bytes, mime) = psd::render_psd_tile_bytes(path, x, y, w, h)?;
-        let _ = fs::create_dir_all(&shard);
-        let target = if mime == "image/png" { &png_path } else { &jpg_path };
-        let _ = fs::write(target, &bytes);
-        Ok((bytes, mime))
+        psd::render_psd_tile_bytes(path, x, y, w, h, dst_w, dst_h)
     }
 
     pub fn stats(&self) -> CacheStats {

@@ -1,6 +1,6 @@
 {
   "name": "prismview",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "PrismView — High-performance cross-platform desktop image & PSD browser powered by Tauri v2 + Rust.",
@@ -11,8 +11,7 @@
     "tauri": "node scripts/run-tauri.mjs",
     "tauri:dev": "node scripts/run-tauri.mjs dev",
     "tauri:dev:release": "node scripts/run-tauri.mjs dev --release",
-    "tauri:build": "node scripts/run-tauri.mjs build",
-    "bench:psd": "node scripts/benchmark-compare.mjs"
+    "tauri:build": "node scripts/run-tauri.mjs build"
   },
   "dependencies": {
     "@tanstack/react-virtual": "^3.13.0",

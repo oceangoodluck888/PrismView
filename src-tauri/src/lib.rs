@@ -65,7 +65,7 @@ fn serve_raw_image(cache: &ThumbCache, path: &Path) -> Result<(Vec<u8>, &'static
                 .map_err(|e| e.to_string())?;
             Ok((out, "image/png"))
         }
-        "psd" => cache.get_or_generate_psd_preview(path, 2048, 2048),
+        "psd" => cache.get_or_generate_psd_preview(path, 2560, 2560),
         _ => Err("不支持的图片格式".into()),
     }
 }
@@ -126,6 +126,7 @@ fn start_scan(
     state: State<'_, AppState>,
     target_path: String,
     recursive: Option<bool>,
+    scan_id: Option<u64>,
 ) -> Result<ScanStarted, String> {
     let input = PathBuf::from(&target_path);
     if !input.exists() {
@@ -142,7 +143,13 @@ fn start_scan(
         (input, None)
     };
 
-    let scan_id = state.active_scan_id.fetch_add(1, Ordering::SeqCst) + 1;
+    let scan_id = match scan_id {
+        Some(id) => {
+            state.active_scan_id.store(id, Ordering::SeqCst);
+            id
+        }
+        None => state.active_scan_id.fetch_add(1, Ordering::SeqCst) + 1,
+    };
     scanner::spawn_directory_scan(
         app,
         Arc::clone(&state.active_scan_id),
@@ -179,7 +186,7 @@ async fn read_metadata_batch(paths: Vec<String>) -> Vec<ImageMetadata> {
 async fn get_psd_info(path: String) -> Result<PsdInfo, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let p = Path::new(&path);
-        let doc = psd::StreamingPsd::open(p)?;
+        let doc = psd::StreamingPsd::open_header_only(p)?;
         Ok(doc.info(p))
     })
     .await
@@ -423,11 +430,11 @@ pub fn run() {
                         let max_w = params
                             .get("w")
                             .and_then(|v| v.parse::<u32>().ok())
-                            .unwrap_or(1920);
+                            .unwrap_or(2560);
                         let max_h = params
                             .get("h")
                             .and_then(|v| v.parse::<u32>().ok())
-                            .unwrap_or(1920);
+                            .unwrap_or(2560);
                         cache.get_or_generate_psd_preview(p, max_w, max_h)
                     }
                     "/psd-tile" => {
@@ -435,7 +442,9 @@ pub fn run() {
                         let y = params.get("y").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
                         let w = params.get("w").and_then(|v| v.parse::<u32>().ok()).unwrap_or(512);
                         let h = params.get("h").and_then(|v| v.parse::<u32>().ok()).unwrap_or(512);
-                        cache.get_or_generate_psd_tile(p, x, y, w, h)
+                        let dw = params.get("dw").and_then(|v| v.parse::<u32>().ok());
+                        let dh = params.get("dh").and_then(|v| v.parse::<u32>().ok());
+                        cache.get_or_generate_psd_tile(p, x, y, w, h, dw, dh)
                     }
                     _ => Err("Unknown imgtool route".into()),
                 };

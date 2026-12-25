@@ -43,14 +43,26 @@ export function rawImageUrl(path: string, version?: number): string {
   return `${origin}/raw?path=${encodeURIComponent(path)}${v}`;
 }
 
-export function psdPreviewUrl(path: string, w = 1920, h = 1920): string {
+export function psdPreviewUrl(path: string, w = 2560, h = 2560, version?: number): string {
   const origin = getProtocolOrigin();
-  return `${origin}/psd-preview?path=${encodeURIComponent(path)}&w=${w}&h=${h}`;
+  const v = version ? `&v=${version}` : "";
+  return `${origin}/psd-preview?path=${encodeURIComponent(path)}&w=${w}&h=${h}${v}`;
 }
 
-export function psdTileUrl(path: string, x: number, y: number, w = 512, h = 512): string {
+export function psdTileUrl(
+  path: string,
+  x: number,
+  y: number,
+  w = 512,
+  h = 512,
+  dw?: number,
+  dh?: number,
+  version?: number
+): string {
   const origin = getProtocolOrigin();
-  return `${origin}/psd-tile?path=${encodeURIComponent(path)}&x=${x}&y=${y}&w=${w}&h=${h}`;
+  const d = dw && dh ? `&dw=${dw}&dh=${dh}` : "";
+  const v = version ? `&v=${version}` : "";
+  return `${origin}/psd-tile?path=${encodeURIComponent(path)}&x=${x}&y=${y}&w=${w}&h=${h}${d}${v}`;
 }
 
 export const api = {
@@ -59,8 +71,8 @@ export const api = {
   pickFolders: () => invoke<string[]>("pick_folders"),
   pickImageFile: () => invoke<string | null>("pick_image_file"),
 
-  startScan: (targetPath: string, recursive = true) =>
-    invoke<ScanStarted>("start_scan", { targetPath, recursive }),
+  startScan: (targetPath: string, recursive = true, scanId?: number) =>
+    invoke<ScanStarted>("start_scan", { targetPath, recursive, scanId }),
   cancelScan: () => invoke<void>("cancel_scan"),
   readMetadataBatch: (paths: string[]) =>
     invoke<ImageMetadata[]>("read_metadata_batch", { paths }),
