@@ -21,22 +21,37 @@ permissions:
   contents: write
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+    steps:
+      - id: set-matrix
+        shell: bash
+        run: |
+          TARGET="${{ github.event_name == 'workflow_dispatch' && inputs.platform || 'all' }}"
+          case "$TARGET" in
+            windows)
+              MATRIX='{"include":[{"os_key":"windows","platform":"windows-latest","args":""}]}'
+              ;;
+            macos)
+              MATRIX='{"include":[{"os_key":"macos","platform":"macos-15-intel","args":"--target universal-apple-darwin"}]}'
+              ;;
+            linux)
+              MATRIX='{"include":[{"os_key":"linux","platform":"ubuntu-22.04","args":""}]}'
+              ;;
+            *)
+              MATRIX='{"include":[{"os_key":"windows","platform":"windows-latest","args":""},{"os_key":"macos","platform":"macos-15-intel","args":"--target universal-apple-darwin"},{"os_key":"linux","platform":"ubuntu-22.04","args":""}]}'
+              ;;
+          esac
+          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+
   publish-tauri:
+    needs: prepare
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - os_key: windows
-            platform: windows-latest
-            args: ""
-          - os_key: macos
-            platform: macos-15-intel
-            args: "--target universal-apple-darwin"
-          - os_key: linux
-            platform: ubuntu-22.04
-            args: ""
+      matrix: ${{ fromJson(needs.prepare.outputs.matrix) }}
 
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == matrix.os_key }}
     runs-on: ${{ matrix.platform }}
     steps:
       - name: Checkout repository
