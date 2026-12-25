@@ -209,3 +209,29 @@ export interface AppSettings {
   bgBlur: number;
   recursiveScan: boolean;
 }
+
+export interface ExtensionAssociation {
+  extension: string;
+  label: string;
+  isDefault: boolean;
+  isRegistered: boolean;
+  currentHandler: string | null;
+  needsSystemConfirm: boolean;
+}
+
+export interface FileAssociationState {
+  platform: "windows" | "macos" | "linux" | string;
+  supported: boolean;
+  canOpenSystemSettings: boolean;
+  executablePath: string;
+  items: ExtensionAssociation[];
+  message: string | null;
+}
+
+export interface ApplyAssociationResult {
+  state: FileAssociationState;
+  appliedExtensions: string[];
+  removedExtensions: string[];
+  needsSystemConfirmExtensions: string[];
+  message: string;
+}

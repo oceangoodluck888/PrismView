@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -16,6 +16,19 @@ if (fs.existsSync(cargoBin) && !currentPath.toLowerCase().includes(cargoBin.toLo
 }
 
 const args = process.argv.slice(2);
+if (isWin && (args[0] === "dev" || args[0] === "build")) {
+  const dllPath = path.join(process.cwd(), "src-tauri", "resources", "prismview_psd_thumb.dll");
+  if (!fs.existsSync(dllPath)) {
+    const buildRes = spawnSync(
+      process.execPath,
+      [path.join(process.cwd(), "scripts", "build-win-thumb-ext.mjs")],
+      { stdio: "inherit", env }
+    );
+    if (buildRes.status !== 0) {
+      process.exit(buildRes.status ?? 1);
+    }
+  }
+}
 const tauriBin = path.join(
   process.cwd(),
   "node_modules",

@@ -1,12 +1,14 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, UnlistenFn } from "@tauri-apps/api/event";
 import {
+  ApplyAssociationResult,
   BatchRenameOptions,
   BatchRenamePreviewItem,
   BatchRenamePreviewResult,
   CacheStats,
   DuplicateScanResult,
   FavoritesResolveResult,
+  FileAssociationState,
   FileOpResult,
   ImageItem,
   ImageMetadata,
@@ -82,6 +84,10 @@ export const api = {
   getPsdInfo: (path: string) => invoke<PsdInfo>("get_psd_info", { path }),
   getCacheStats: () => invoke<CacheStats>("get_cache_stats"),
   clearCache: () => invoke<CacheStats>("clear_cache"),
+  getFileAssociations: () => invoke<FileAssociationState>("get_file_associations"),
+  applyFileAssociations: (extensions: string[]) =>
+    invoke<ApplyAssociationResult>("apply_file_associations", { extensions }),
+  openSystemDefaultApps: () => invoke<void>("open_system_default_apps"),
 
   resolveFavorites: (paths: string[]) =>
     invoke<FavoritesResolveResult>("resolve_favorites", { paths }),
@@ -128,4 +134,6 @@ export const api = {
     listen<ScanDoneEvent>("scan:done", (e) => cb(e.payload)),
   onVisualProgress: (cb: (payload: VisualIndexProgress) => void): Promise<UnlistenFn> =>
     listen<VisualIndexProgress>("visual:progress", (e) => cb(e.payload)),
+  onOpenFile: (cb: (path: string) => void): Promise<UnlistenFn> =>
+    listen<string>("app:open-file", (e) => cb(e.payload)),
 };

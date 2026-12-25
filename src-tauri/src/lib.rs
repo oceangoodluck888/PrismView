@@ -1,15 +1,18 @@
 mod duplicates;
+mod file_assoc;
 mod file_ops;
 pub mod models;
 pub mod psd;
 pub mod scanner;
 pub mod thumb_cache;
+pub mod thumbnail_cli;
 mod visual_index;
 
 use models::{
-    BatchRenameOptions, BatchRenamePreviewItem, BatchRenamePreviewResult, CacheStats,
-    DuplicateScanResult, FavoritesResolveResult, FileOpResult, ImageItem, ImageMetadata, PsdInfo,
-    RenameResult, ScanStarted, VisualIndexState, VisualSearchResult,
+    ApplyAssociationResult, BatchRenameOptions, BatchRenamePreviewItem, BatchRenamePreviewResult,
+    CacheStats, DuplicateScanResult, FavoritesResolveResult, FileAssociationState, FileOpResult,
+    ImageItem, ImageMetadata, PsdInfo, RenameResult, ScanStarted, VisualIndexState,
+    VisualSearchResult,
 };
 use rayon::prelude::*;
 use std::collections::HashMap;
@@ -167,7 +170,8 @@ fn start_scan(
 
 #[tauri::command]
 fn cancel_scan(state: State<'_, AppState>) {
-    state.active_scan_id.fetch_add(1, Ordering::SeqCst);
+    // 0 = cancelled; stops any in-flight scan without colliding with future frontend scan IDs
+    state.active_scan_id.store(0, Ordering::SeqCst);
 }
 
 #[tauri::command]
@@ -381,14 +385,41 @@ fn get_single_image_item(path: String) -> Result<ImageItem, String> {
     Ok(item)
 }
 
+#[tauri::command]
+async fn get_file_associations() -> Result<FileAssociationState, String> {
+    tauri::async_runtime::spawn_blocking(file_assoc::get_file_associations)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn apply_file_associations(extensions: Vec<String>) -> Result<ApplyAssociationResult, String> {
+    tauri::async_runtime::spawn_blocking(move || file_assoc::apply_file_associations(extensions))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn open_system_default_apps() -> Result<(), String> {
+    file_assoc::open_system_default_apps()
+}
+
 pub fn run() {
     let thumb_cache = Arc::new(ThumbCache::new());
     let visual_index = Arc::new(VisualIndexManager::new());
     let protocol_cache = Arc::clone(&thumb_cache);
 
-    let initial_file = std::env::args()
-        .skip(1)
-        .find(|arg| !arg.starts_with('-') && Path::new(arg).exists());
+    let initial_file = std::env::args().skip(1).find_map(|arg| {
+        if arg.starts_with('-') {
+            return None;
+        }
+        let normalized = thumbnail_cli::normalize_file_arg(&arg);
+        if !normalized.is_empty() && Path::new(&normalized).exists() {
+            Some(normalized)
+        } else {
+            None
+        }
+    });
 
     let state = AppState {
         thumb_cache,
@@ -397,14 +428,27 @@ pub fn run() {
         initial_file,
     };
 
+    let protocol_pool = Arc::new(
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(
+                std::thread::available_parallelism()
+                    .map(|n| n.get().clamp(2, 6))
+                    .unwrap_or(4),
+            )
+            .thread_name(|i| format!("imgtool-proto-{i}"))
+            .build()
+            .expect("failed to build protocol thread pool"),
+    );
+
     tauri::Builder::default()
         .manage(state)
         .register_asynchronous_uri_scheme_protocol("imgtool", move |_ctx, request, responder| {
             let cache = Arc::clone(&protocol_cache);
+            let pool = Arc::clone(&protocol_pool);
             let uri_path = request.uri().path().to_string();
             let query_str = request.uri().query().unwrap_or("").to_string();
 
-            rayon::spawn(move || {
+            pool.spawn(move || {
                 let params = parse_query_params(&query_str);
                 let Some(file_path) = params.get("path") else {
                     let resp = tauri::http::Response::builder()
@@ -502,7 +546,25 @@ pub fn run() {
             visual_search_by_image,
             visual_search_by_text,
             get_single_image_item,
+            get_file_associations,
+            apply_file_associations,
+            open_system_default_apps,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running ImageTools");
+        .build(tauri::generate_context!())
+        .expect("error while building ImageTools")
+        .run(|app_handle, event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = event {
+                use tauri::Emitter;
+                if let Some(path) = urls
+                    .into_iter()
+                    .find_map(|u| u.to_file_path().ok())
+                    .map(|p| p.to_string_lossy().into_owned())
+                {
+                    let _ = app_handle.emit("app:open-file", path);
+                }
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app_handle, event);
+        });
 }

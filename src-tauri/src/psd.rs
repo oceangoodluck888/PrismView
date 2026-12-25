@@ -1448,6 +1448,36 @@ fn parallel_area_resize_rgba(src: &RgbaImage, out_w: u32, out_h: u32) -> RgbaIma
     out
 }
 
+/// Fast PSD/PSB thumbnail decoder returning a `DynamicImage` fitted within `max_dim x max_dim`.
+/// Prefers the embedded 1036/1033 JPEG thumbnail (< 1 ms, safe for multi-GB files) and falls back
+/// to streaming fast-path / complex decode when no embedded thumbnail is present.
+pub fn render_psd_thumbnail_image(path: &Path, max_dim: u32) -> Result<DynamicImage, String> {
+    let target = max_dim.clamp(32, 1024);
+    let mut doc = StreamingPsd::open_header_only(path)?;
+    if let Some(jpeg) = doc.read_embedded_thumbnail_jpeg()? {
+        if let Ok(img) = image::load_from_memory_with_format(&jpeg, ImageFormat::Jpeg) {
+            return Ok(if img.width() > target || img.height() > target {
+                img.resize(target, target, FilterType::Triangle)
+            } else {
+                img
+            });
+        }
+    }
+
+    let mut full_doc = StreamingPsd::open(path)?;
+    let img = if full_doc.is_fast_path() {
+        full_doc.decode_fast_preview(target, target)?
+    } else {
+        let complex = decode_complex_psd(path)?;
+        if complex.width() > target || complex.height() > target {
+            complex.resize(target, target, FilterType::Triangle)
+        } else {
+            complex
+        }
+    };
+    Ok(img)
+}
+
 pub fn render_psd_preview_bytes(
     path: &Path,
     max_w: u32,

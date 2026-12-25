@@ -9,6 +9,8 @@ dist-ssr/
 
 # Rust & Tauri build artifacts
 src-tauri/target/
+src-tauri/psd-thumb-ext/target/
+src-tauri/resources/*.dll
 src-tauri/gen/
 src-tauri/WixTools/
 *.pdb

@@ -2,6 +2,25 @@
 
 本项目的所有重要版本变更都会记录在此文件中。版本号遵循 [Semantic Versioning](https://semver.org/) 规范。
 
+## [v1.0.2] - 2026-12-25
+
+### 新增功能
+- **默认打开方式（文件后缀关联）设置**：
+  - 在「应用设置」中新增「默认打开方式（文件后缀关联）」面板，支持按后缀自由勾选 `.PSD / .JPG / .JPEG / .PNG / .WEBP / .GIF / .BMP / .TIF / .TIFF`，提供「全选 / 常用图片 / 仅 PSD / 全不选」快捷按钮，实时展示各后缀的 `已默认` / `待确认` / `未关联` 状态，并在切回窗口时自动刷新。
+  - **Windows（无需管理员权限）**：通过当前用户 `HKCU` 注册 `Capabilities`、`RegisteredApplications`、`OpenWithProgids` 与各后缀 `ProgID`，并支持通过 `ShellExecuteW` 一键直达 Windows 11/10 系统「默认应用」中的 PrismView 专属设置页（兼容 Windows 11 24H2+ `UserChoiceLatest` 检测）。
+  - **Linux**：自动生成 `~/.local/share/applications/prismview.desktop` 并通过 `xdg-mime` 应用或精准取消 `mimeapps.list` 中的默认关联。
+  - **macOS**：在 `tauri.conf.json` 中声明全格式 `fileAssociations`（写入 `Info.plist`），并在后端监听 `RunEvent::Opened` 支持访达双击直接打开图片。
+- **系统文件管理器原生缩略图预览**：
+  - **Windows 资源管理器全格式缩略图扩展（`prismview_psd_thumb.dll`）**：纯 Rust 实现标准 `IInitializeWithStream` + `IThumbnailProvider` COM 扩展（运行在系统 `dllhost.exe` 隔离进程中，无需管理员权限），按文件真实魔数自动解码 **PSD / PSB / PNG / JPG / JPEG / WebP / GIF / BMP / TIFF**，完整保留透明通道（32-bit 预乘 `WTSAT_ARGB`），4000×3000 内嵌缩略图 PSD 耗时 ~0ms。
+  - **Linux 桌面缩略图器**：新增 `--thumbnail` 无界面快速缩略图子命令与 Freedesktop `prismview.thumbnailer`（同时随 `.deb`/`.rpm` 安装包自动安装到 `/usr/share/thumbnailers/`，并在用户级自动同步 `~/.local/share/thumbnailers/`）。
+
+### 体验优化与 Bug 修复
+- **双击图片毫秒级直达大图灯箱**：双击系统中的任意图片文件启动 PrismView 时，先在 `<10ms` 内直接弹出全屏灯箱展示目标图片，同时在后台仅扫描同级目录补齐左右切图列表；修复了 React 19 StrictMode 下首次启动参数偶发被丢弃的竞态问题，并兼容带引号与 `file:///` URI 路径。
+- **彻底修复偶发「扫描不出 / 一直停在扫描中 (0)」问题**：
+  - 将目录扫描移出全局 Rayon 线程池，改为独立线程顺序 `stat`；同时为 `imgtool://` 协议建立有界专用线程池，彻底避免超大 GB 级 PSD 解码占满线程饿死目录扫描。
+  - 新增 **120ms 定时刷新首批**、首批阈值降至 80 张与 `catch_unwind` 异常兜底，保证任何目录都能迅速出图且必定结束扫描态。
+  - 前端新增 `listenersReady` 注册门闩，确保事件监听完全就绪后再启动扫描；修复「停止扫描」与前端 `scanId` 失步问题。
+
 ## [v1.0.1] - 2026-12-25
 
 ### 新增与优化

@@ -90,9 +90,15 @@ jobs:
           tagName: v__VERSION__
           releaseName: "PrismView v__VERSION__"
           releaseBody: |
-            ## PrismView v__VERSION__
+            ## ✨ PrismView v__VERSION__
 
-            跨平台桌面看图与超大 PSD 资产管理工具（Rust + Tauri 2 + React 19），下载对应系统安装包即可直接使用，无需安装 Rust 或 Node.js。
+            **PrismView（棱镜看图）** 是一款基于 **Rust + Tauri 2 + React 19** 构建的高性能跨平台桌面看图与超大 PSD 资产管理工具。下载对应系统的安装包即可直接使用，无需安装 Rust 或 Node.js。
+
+            ### 🚀 本版本核心更新
+            - **默认打开方式（文件后缀关联）**：设置页新增按后缀自由勾选默认使用 PrismView 打开（`.PSD / .JPG / .JPEG / .PNG / .WEBP / .GIF / .BMP / .TIF / .TIFF`），无需管理员权限，支持直达 Windows 11/10 默认应用页。
+            - **系统资源管理器原生全格式缩略图**：Windows 内置纯 Rust `IThumbnailProvider` COM 扩展（支持 PSD/PSB 及 PNG/JPG/WebP/GIF/BMP/TIFF 真魔数识别与透明通道），Linux 内置 Freedesktop 缩略图器与 `--thumbnail` 快速模式。
+            - **双击图片秒开大图灯箱**：双击系统内任意图片毫秒级直达全屏灯箱，并在后台静默补齐同级目录切图列表。
+            - **目录扫描稳定性重构**：独立扫描线程与专用协议解码线程池彻底隔离，彻底修复大 PSD 目录偶发卡在「扫描中 (0)」的问题。
 
             ### 📦 安装包选择指南
             - **Windows (x64)**：推荐下载 `PrismView___VERSION___x64-setup.exe`（或 `.msi` 安装包）
@@ -100,13 +106,13 @@ jobs:
             - **Linux (x64)**：按发行版下载 `.deb` / `.rpm` / `.AppImage`
 
             ### ⚠️ 首次运行提示
-            - **Windows**：若 SmartScreen 拦截，点击「更多信息」→「仍要运行」。
-            - **macOS**：拖入「应用程序」后若提示「已损坏/无法验证开发者」，在终端运行：
+            - **Windows**：若 Microsoft Defender SmartScreen 拦截，点击「**更多信息**」→「**仍要运行**」。
+            - **macOS**：将 `PrismView.app` 拖入「应用程序」后若提示「已损坏/无法验证开发者」，在终端运行：
               ```bash
               xattr -cr /Applications/PrismView.app
               ```
 
-            完整更新内容请查看 [CHANGELOG.md](https://github.com/oceangoodluck888/PrismView/blob/main/CHANGELOG.md)。
+            完整更新内容请查看 [CHANGELOG.md](https://github.com/oceangoodluck888/PrismView/blob/main/CHANGELOG.md) · 使用说明见 [README.md](https://github.com/oceangoodluck888/PrismView/blob/main/README.md)。
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}

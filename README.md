@@ -47,9 +47,12 @@
    - **视口裁剪多级金字塔无损瓦片**：放大时仅按可见视口动态加载屏幕内 4–16 块 **100% 无损 Fast PNG** 瓦片，彻底摆脱 CSS 缩放模糊，像素级清晰。
 2. **自定义异步协议 (`imgtool://`) + 分片磁盘缩略图缓存**
    - Rust `rayon` 线程池异步响应缩略图与原图请求，按 `路径 + 文件大小 + 修改时间` 的 SHA-256 哈希 256 分片缓存到系统缓存目录，二次打开毫秒级渲染。
-3. **流式并发目录扫描 + 文件头尺寸读取**
-   - `WalkDir` + `Rayon` 并行扫描，前 200 张立即首屏渲染，后续每 1500 张分批推送；宽高尺寸通过 `imagesize` 仅读取文件头按需补齐。
-4. **轻量原生体验**
+3. **隔离线程流式目录扫描 + 文件头尺寸读取**
+   - 独立扫描线程配合 `WalkDir` 遍历与 120ms 定时首批推送，与 `imgtool://` 专用解码线程池完全隔离，即使目录内存在 GB 级超大 PSD 也绝不阻塞出图；宽高尺寸通过 `imagesize` 仅读取文件头按需补齐。
+4. **系统默认打开方式 + 桌面文件管理器缩略图扩展**
+   - 应用内可按后缀自由勾选默认使用 PrismView 打开（无需管理员权限），双击图片毫秒级直接弹出全屏灯箱。
+   - **Windows** 内置纯 Rust `IThumbnailProvider` COM 扩展，直接为资源管理器提供 **PSD / PSB 及全部常见图片**（含透明通道与改后缀文件）的原生缩略图预览；**Linux** 内置 Freedesktop 缩略图器与 `--thumbnail` 快速生成模式。
+5. **轻量原生体验**
    - 复用系统原生 WebView（Windows WebView2 / macOS WKWebView / Linux WebKitGTK），Windows 安装包仅 ~3.4 MB，内存占用极低。
 
 ### PSD 解码与缩放实测
@@ -77,6 +80,7 @@
 - **重复与相似图片查重**：三级加速（体积分组 → 4KB 首尾快哈希 → `BLAKE3` 精准哈希）+ `dHash` 视觉相似聚类，一键保留每组首图并批量清理。
 - **批量文件管理**：行内重命名、批量重命名（正则替换 + `{name}/{index}/{ext}` 模板 + 实时冲突校验 + 两阶段安全重命名）、复制、移动、移入回收站与永久删除。
 - **纯本地离线视觉搜图**：64 维空间色彩 + Sobel 边缘方向特征索引，支持以图搜相似、文件名与中文风格/色调词检索，全程离线不上传任何图片。
+- **默认打开方式与系统缩略图**：在设置中按后缀一键关联默认看图程序（支持直达系统默认应用页），同步启用 Windows 资源管理器与 Linux 桌面文件管理器原生 PSD/全格式图片缩略图预览；双击系统图片毫秒级直达大图灯箱。
 - **个性化与缓存管理**：深/浅双主题、自定义背景图（透明度与高斯模糊）、缓存占用统计与一键清理。
 
 ---
@@ -148,7 +152,7 @@ npm run tauri:build
 PrismView/
 ├── .github/workflows/     # GitHub Actions 跨平台自动构建与发布工作流
 ├── docs/                  # 架构与数据隔离文档
-├── scripts/               # 自动注入 Cargo PATH 的跨平台启动脚本
+├── scripts/               # 跨平台启动脚本与 Windows 缩略图扩展构建脚本
 ├── src/                   # React 19 + TypeScript 前端界面
 │   ├── components/        # 虚拟画廊、高清灯箱、底栏、查重、搜图、设置等组件
 │   ├── utils/             # 筛选排序与格式化工具
@@ -157,10 +161,14 @@ PrismView/
 └── src-tauri/             # Rust + Tauri 2 后端核心
     ├── capabilities/      # Tauri v2 权限声明
     ├── icons/             # 全平台透明圆角应用图标
+    ├── linux/             # Linux Freedesktop 缩略图器配置
+    ├── psd-thumb-ext/     # Windows Explorer IThumbnailProvider COM 扩展 (Rust cdylib)
     └── src/
         ├── psd.rs         # 并行流式 PSD/PSB 解析、内存 LRU 与无损金字塔瓦片引擎
+        ├── file_assoc.rs  # 跨平台默认打开方式注册与桌面缩略图挂载
+        ├── thumbnail_cli.rs # 命令行无界面缩略图生成器 (--thumbnail)
         ├── thumb_cache.rs # SHA-256 分片磁盘缩略图缓存
-        ├── scanner.rs     # 多线程流式目录扫描与文件头尺寸读取
+        ├── scanner.rs     # 独立线程流式目录扫描与文件头尺寸读取
         ├── duplicates.rs  # BLAKE3 + dHash 查重引擎
         ├── visual_index.rs# 本地 64 维视觉特征索引与搜图引擎
         └── file_ops.rs    # 重命名、批量重命名、复制/移动/回收站

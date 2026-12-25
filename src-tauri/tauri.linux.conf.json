@@ -1,0 +1,16 @@
+{
+  "bundle": {
+    "linux": {
+      "deb": {
+        "files": {
+          "/usr/share/thumbnailers/prismview.thumbnailer": "linux/prismview.thumbnailer"
+        }
+      },
+      "rpm": {
+        "files": {
+          "/usr/share/thumbnailers/prismview.thumbnailer": "linux/prismview.thumbnailer"
+        }
+      }
+    }
+  }
+}

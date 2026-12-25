@@ -1,12 +1,13 @@
 {
   "name": "prismview",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "type": "module",
   "description": "PrismView — High-performance cross-platform desktop image & PSD browser powered by Tauri v2 + Rust.",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build:thumb-ext": "node scripts/build-win-thumb-ext.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/build-win-thumb-ext.mjs",
     "preview": "vite preview",
     "tauri": "node scripts/run-tauri.mjs",
     "tauri:dev": "node scripts/run-tauri.mjs dev",

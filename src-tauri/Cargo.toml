@@ -1,6 +1,6 @@
 [package]
 name = "imagetools"
-version = "1.0.1"
+version = "1.0.2"
 description = "High-performance cross-platform desktop image and PSD browser"
 edition = "2021"
 default-run = "imagetools"
@@ -30,6 +30,9 @@ urlencoding = "2.1"
 dirs = "5"
 parking_lot = "0.12"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
 
 [profile.dev]
 incremental = true

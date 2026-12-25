@@ -219,3 +219,35 @@ pub struct VisualSearchResult {
     pub elapsed_ms: u64,
     pub matches: Vec<VisualSearchMatch>,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExtensionAssociation {
+    pub extension: String,
+    pub label: String,
+    pub is_default: bool,
+    pub is_registered: bool,
+    pub current_handler: Option<String>,
+    pub needs_system_confirm: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileAssociationState {
+    pub platform: String,
+    pub supported: bool,
+    pub can_open_system_settings: bool,
+    pub executable_path: String,
+    pub items: Vec<ExtensionAssociation>,
+    pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApplyAssociationResult {
+    pub state: FileAssociationState,
+    pub applied_extensions: Vec<String>,
+    pub removed_extensions: Vec<String>,
+    pub needs_system_confirm_extensions: Vec<String>,
+    pub message: String,
+}

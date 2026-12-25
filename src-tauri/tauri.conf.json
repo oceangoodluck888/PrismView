@@ -1,6 +1,6 @@
 {
   "productName": "PrismView",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "identifier": "com.prismview.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -34,6 +34,57 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
+    ],
+    "fileAssociations": [
+      {
+        "ext": ["jpg", "jpeg"],
+        "name": "JPEG Image",
+        "description": "JPEG Image",
+        "mimeType": "image/jpeg",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["png"],
+        "name": "PNG Image",
+        "description": "PNG Image",
+        "mimeType": "image/png",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["psd"],
+        "name": "Adobe Photoshop Document",
+        "description": "Adobe Photoshop Document (PSD)",
+        "mimeType": "image/vnd.adobe.photoshop",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["webp"],
+        "name": "WebP Image",
+        "description": "WebP Image",
+        "mimeType": "image/webp",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["gif"],
+        "name": "GIF Image",
+        "description": "GIF Image",
+        "mimeType": "image/gif",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["bmp"],
+        "name": "Bitmap Image",
+        "description": "Bitmap Image",
+        "mimeType": "image/bmp",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["tif", "tiff"],
+        "name": "TIFF Image",
+        "description": "TIFF Image",
+        "mimeType": "image/tiff",
+        "role": "Viewer"
+      }
     ]
   }
 }

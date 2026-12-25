@@ -81,6 +81,7 @@ export default function App() {
   const [scanElapsedMs, setScanElapsedMs] = useState<number | null>(null);
   const activeScanIdRef = useRef<number>(0);
   const pendingOpenImageRef = useRef<string | null>(null);
+  const listenersReadyRef = useRef<Promise<void>>(Promise.resolve());
 
   const [filter, setFilter] = useState<FilterState>(DEFAULT_FILTER);
   const [selectedPaths, setSelectedPaths] = useState<Set<string>>(new Set());
@@ -127,7 +128,7 @@ export default function App() {
   const favoritesSet = useMemo(() => new Set(favorites), [favorites]);
 
   const openPath = useCallback(
-    async (targetPath: string) => {
+    async (targetPath: string, options?: { isDirectFileOpen?: boolean }) => {
       const nextScanId = activeScanIdRef.current + 1;
       activeScanIdRef.current = nextScanId;
       try {
@@ -139,7 +140,25 @@ export default function App() {
         requestedMetaRef.current.clear();
         setScanning(true);
 
-        const started = await api.startScan(targetPath, settings.recursiveScan, nextScanId);
+        // Ensure scan:batch / scan:done listeners are fully registered before launching Rust scan
+        await listenersReadyRef.current;
+        if (activeScanIdRef.current !== nextScanId) return;
+
+        // If opening a single image file (e.g. double-click from Explorer/Finder),
+        // paint Lightbox immediately in <10ms while scanning only its immediate sibling folder.
+        let instantItem: ImageItem | null = null;
+        if (options?.isDirectFileOpen) {
+          instantItem = await api.getSingleImageItem(targetPath).catch(() => null);
+          if (activeScanIdRef.current !== nextScanId) return;
+          if (instantItem) {
+            setActivePath(instantItem.path);
+            setLightboxState({ items: [instantItem], index: 0 });
+          }
+        }
+
+        const useRecursive = instantItem ? false : settings.recursiveScan;
+        const started = await api.startScan(targetPath, useRecursive, nextScanId);
+        if (activeScanIdRef.current !== nextScanId) return;
         pendingOpenImageRef.current = started.targetImagePath;
         setRootPath(started.rootPath);
 
@@ -161,60 +180,94 @@ export default function App() {
   openPathRef.current = openPath;
   const initialCheckedRef = useRef(false);
 
-  // Listen to streaming Rust scan batches (StrictMode-safe cleanup + path deduplication)
+  // Listen to streaming Rust scan batches (StrictMode-safe cleanup + ready gate + path deduplication)
   useEffect(() => {
     let disposed = false;
     let unBatch: (() => void) | null = null;
     let unDone: (() => void) | null = null;
+    let unOpenFile: (() => void) | null = null;
 
-    api.onScanBatch((ev) => {
-      if (disposed || ev.scanId !== activeScanIdRef.current) return;
-      setImages((prev) => {
-        const seen = new Set(prev.map((item) => item.path));
-        const uniqueIncoming = ev.images.filter((item) => {
-          if (seen.has(item.path)) return false;
-          seen.add(item.path);
-          return true;
-        });
-        if (uniqueIncoming.length === 0) return prev;
-        const next = prev.length === 0 ? uniqueIncoming : [...prev, ...uniqueIncoming];
-        if (pendingOpenImageRef.current) {
-          const idx = next.findIndex(
-            (i) => i.path.toLowerCase() === pendingOpenImageRef.current?.toLowerCase()
-          );
-          if (idx >= 0) {
-            pendingOpenImageRef.current = null;
-            setActivePath(next[idx].path);
-            setLightboxState({ items: next, index: idx });
+    const pBatch = api
+      .onScanBatch((ev) => {
+        if (disposed || ev.scanId !== activeScanIdRef.current) return;
+        setImages((prev) => {
+          const seen = new Set(prev.map((item) => item.path));
+          const uniqueIncoming = ev.images.filter((item) => {
+            if (seen.has(item.path)) return false;
+            seen.add(item.path);
+            return true;
+          });
+          if (uniqueIncoming.length === 0) return prev;
+          const next = prev.length === 0 ? uniqueIncoming : [...prev, ...uniqueIncoming];
+          if (pendingOpenImageRef.current) {
+            const targetLower = pendingOpenImageRef.current.toLowerCase();
+            const idx = next.findIndex((i) => i.path.toLowerCase() === targetLower);
+            if (idx >= 0) {
+              setActivePath(next[idx].path);
+              setLightboxState((curr) => {
+                // If user already closed the instant lightbox, don't force it back open
+                if (curr === null && prev.length > 0) return null;
+                const currentPath = curr?.items[curr.index]?.path?.toLowerCase();
+                const keepIdx = currentPath
+                  ? next.findIndex((i) => i.path.toLowerCase() === currentPath)
+                  : idx;
+                return { items: next, index: keepIdx >= 0 ? keepIdx : idx };
+              });
+            }
           }
+          return next;
+        });
+      })
+      .then((fn) => {
+        if (disposed) {
+          fn();
+        } else {
+          unBatch = fn;
         }
-        return next;
       });
-    }).then((fn) => {
-      if (disposed) {
-        fn();
-      } else {
-        unBatch = fn;
-      }
-    });
 
-    api.onScanDone((ev) => {
-      if (disposed || ev.scanId !== activeScanIdRef.current) return;
-      setScanning(false);
-      setScanElapsedMs(ev.elapsedMs);
-    }).then((fn) => {
-      if (disposed) {
-        fn();
-      } else {
-        unDone = fn;
-      }
-    });
+    const pDone = api
+      .onScanDone((ev) => {
+        if (disposed || ev.scanId !== activeScanIdRef.current) return;
+        setScanning(false);
+        setScanElapsedMs(ev.elapsedMs);
+        pendingOpenImageRef.current = null;
+      })
+      .then((fn) => {
+        if (disposed) {
+          fn();
+        } else {
+          unDone = fn;
+        }
+      });
 
-    // Check CLI / file-association launch argument once
+    const pOpenFile = api
+      .onOpenFile((filePath) => {
+        if (!disposed && filePath) {
+          openPathRef.current(filePath, { isDirectFileOpen: true });
+        }
+      })
+      .then((fn) => {
+        if (disposed) {
+          fn();
+        } else {
+          unOpenFile = fn;
+        }
+      });
+
+    const ready = Promise.all([pBatch, pDone, pOpenFile]).then(() => undefined);
+    listenersReadyRef.current = ready;
+
+    // Check CLI / file-association launch argument once (wait until listeners are ready!)
     if (!initialCheckedRef.current) {
-      initialCheckedRef.current = true;
-      api.getInitialOpenPath().then((p) => {
-        if (!disposed && p) openPathRef.current(p);
+      ready.then(() => {
+        if (disposed || initialCheckedRef.current) return;
+        api.getInitialOpenPath().then((p) => {
+          if (!disposed && p && !initialCheckedRef.current) {
+            initialCheckedRef.current = true;
+            openPathRef.current(p, { isDirectFileOpen: true });
+          }
+        });
       });
     }
 
@@ -222,6 +275,7 @@ export default function App() {
       disposed = true;
       unBatch?.();
       unDone?.();
+      unOpenFile?.();
     };
   }, []);
 
@@ -433,7 +487,7 @@ export default function App() {
         }}
         onPickImage={async () => {
           const file = await api.pickImageFile();
-          if (file) openPath(file);
+          if (file) openPath(file, { isDirectFileOpen: true });
         }}
         onOpenRecent={openPath}
         onOpenSettings={() => setShowSettings(true)}
@@ -462,6 +516,7 @@ export default function App() {
               <button
                 className="btn btn-danger"
                 onClick={() => {
+                  activeScanIdRef.current += 1;
                   api.cancelScan();
                   setScanning(false);
                 }}
@@ -695,6 +750,7 @@ export default function App() {
             setCacheVersion((v) => v + 1);
             notify("磁盘缓存已清空");
           }}
+          onNotify={notify}
           onClose={() => setShowSettings(false)}
         />
       )}

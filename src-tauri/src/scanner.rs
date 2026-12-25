@@ -1,11 +1,11 @@
 use crate::models::{ImageItem, ImageMetadata, ScanBatchEvent, ScanDoneEvent, ScanIssue};
 use chrono::{DateTime, Utc};
-use rayon::prelude::*;
 use std::fs;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
-use std::time::{Instant, UNIX_EPOCH};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter};
 use walkdir::WalkDir;
 
@@ -67,7 +67,7 @@ pub fn build_image_item(file_path: &Path, root_path: &Path) -> Result<ImageItem,
     })
 }
 
-/// Reads image dimensions from file header only (only reads first few bytes, instant even for 100MB files)
+/// Reads image dimensions from file header only (only reads first few bytes, instant even for 1GB+ files)
 pub fn read_image_metadata(file_path: &Path) -> ImageMetadata {
     let path_str = file_path.to_string_lossy().into_owned();
     match imagesize::size(file_path) {
@@ -87,9 +87,11 @@ pub fn read_image_metadata(file_path: &Path) -> ImageMetadata {
 }
 
 /// Ultra-fast streaming directory scan:
-/// - Walks filesystem on a background thread
-/// - First 200 images emit immediately for instant first-screen paint
-/// - Subsequent batches of 1500 items are stat'd in parallel via Rayon
+/// - Runs on a dedicated OS thread completely isolated from the global Rayon pool
+///   (so heavy PSD/thumbnail decoding can NEVER stall or starve directory scanning!)
+/// - Flushes batches both by count (first 80 immediately, then 800) AND by elapsed time (120ms),
+///   so directories containing many non-image files still paint found images right away.
+/// - Always emits `scan:done` on completion or error if still active.
 pub fn spawn_directory_scan(
     app: AppHandle,
     active_scan_id: Arc<AtomicU64>,
@@ -102,88 +104,99 @@ pub fn spawn_directory_scan(
         let root_str = root_path.to_string_lossy().into_owned();
         let mut issues: Vec<ScanIssue> = Vec::new();
         let mut total_count = 0usize;
-        let mut first_flushed = false;
-        let mut pending_paths: Vec<PathBuf> = Vec::with_capacity(1500);
 
-        let walker = if recursive {
-            WalkDir::new(&root_path)
-        } else {
-            WalkDir::new(&root_path).max_depth(1)
-        };
+        let run_result = catch_unwind(AssertUnwindSafe(|| {
+            let mut first_flushed = false;
+            let mut last_flush = Instant::now();
+            let mut pending_paths: Vec<PathBuf> = Vec::with_capacity(800);
 
-        let flush_batch = |paths: &mut Vec<PathBuf>,
-                           total: &mut usize,
-                           issues_out: &mut Vec<ScanIssue>|
-         -> bool {
-            if active_scan_id.load(Ordering::Relaxed) != scan_id {
-                return false;
-            }
-            if paths.is_empty() {
-                return true;
-            }
+            let walker = if recursive {
+                WalkDir::new(&root_path)
+            } else {
+                WalkDir::new(&root_path).max_depth(1)
+            };
 
-            let results: Vec<(PathBuf, Result<ImageItem, String>)> = paths
-                .par_iter()
-                .map(|p| (p.clone(), build_image_item(p, &root_path)))
-                .collect();
-            paths.clear();
-
-            let mut batch_items = Vec::with_capacity(results.len());
-            for (p, res) in results {
-                match res {
-                    Ok(item) => batch_items.push(item),
-                    Err(reason) => issues_out.push(ScanIssue {
-                        path: p.to_string_lossy().into_owned(),
-                        reason,
-                    }),
+            let flush_batch = |paths: &mut Vec<PathBuf>,
+                               total: &mut usize,
+                               issues_out: &mut Vec<ScanIssue>|
+             -> bool {
+                if active_scan_id.load(Ordering::Relaxed) != scan_id {
+                    return false;
                 }
-            }
+                if paths.is_empty() {
+                    return true;
+                }
 
-            if !batch_items.is_empty() {
-                *total += batch_items.len();
-                let _ = app.emit(
-                    "scan:batch",
-                    ScanBatchEvent {
-                        scan_id,
-                        root_path: root_str.clone(),
-                        images: batch_items,
-                    },
-                );
-            }
-            true
-        };
+                let mut batch_items = Vec::with_capacity(paths.len());
+                for p in paths.drain(..) {
+                    if active_scan_id.load(Ordering::Relaxed) != scan_id {
+                        return false;
+                    }
+                    match build_image_item(&p, &root_path) {
+                        Ok(item) => batch_items.push(item),
+                        Err(reason) => issues_out.push(ScanIssue {
+                            path: p.to_string_lossy().into_owned(),
+                            reason,
+                        }),
+                    }
+                }
 
-        for entry in walker {
-            if active_scan_id.load(Ordering::Relaxed) != scan_id {
-                return;
-            }
-            match entry {
-                Ok(e) => {
-                    if e.file_type().is_file() && is_supported_image(e.path()) {
-                        pending_paths.push(e.into_path());
-                        let threshold = if first_flushed { 1500 } else { 200 };
-                        if pending_paths.len() >= threshold {
-                            first_flushed = true;
-                            if !flush_batch(&mut pending_paths, &mut total_count, &mut issues) {
-                                return;
-                            }
+                if !batch_items.is_empty() {
+                    *total += batch_items.len();
+                    let _ = app.emit(
+                        "scan:batch",
+                        ScanBatchEvent {
+                            scan_id,
+                            root_path: root_str.clone(),
+                            images: batch_items,
+                        },
+                    );
+                }
+                true
+            };
+
+            for entry in walker {
+                if active_scan_id.load(Ordering::Relaxed) != scan_id {
+                    return false;
+                }
+                match entry {
+                    Ok(e) => {
+                        if e.file_type().is_file() && is_supported_image(e.path()) {
+                            pending_paths.push(e.into_path());
+                        }
+                    }
+                    Err(err) => {
+                        issues.push(ScanIssue {
+                            path: err
+                                .path()
+                                .map(|p| p.to_string_lossy().into_owned())
+                                .unwrap_or_else(|| root_str.clone()),
+                            reason: err.to_string(),
+                        });
+                    }
+                }
+
+                if !pending_paths.is_empty() {
+                    let threshold = if first_flushed { 800 } else { 80 };
+                    let time_due = last_flush.elapsed() >= Duration::from_millis(120);
+                    if pending_paths.len() >= threshold || time_due {
+                        first_flushed = true;
+                        last_flush = Instant::now();
+                        if !flush_batch(&mut pending_paths, &mut total_count, &mut issues) {
+                            return false;
                         }
                     }
                 }
-                Err(err) => {
-                    issues.push(ScanIssue {
-                        path: err
-                            .path()
-                            .map(|p| p.to_string_lossy().into_owned())
-                            .unwrap_or_else(|| root_str.clone()),
-                        reason: err.to_string(),
-                    });
-                }
             }
-        }
 
-        if !flush_batch(&mut pending_paths, &mut total_count, &mut issues) {
-            return;
+            flush_batch(&mut pending_paths, &mut total_count, &mut issues)
+        }));
+
+        if run_result.is_err() {
+            issues.push(ScanIssue {
+                path: root_str.clone(),
+                reason: "目录扫描线程发生异常中断".into(),
+            });
         }
 
         if active_scan_id.load(Ordering::Relaxed) == scan_id {

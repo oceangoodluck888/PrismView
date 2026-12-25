@@ -1,0 +1,4 @@
+[Thumbnailer Entry]
+TryExec=/usr/bin/imagetools
+Exec=/usr/bin/imagetools --thumbnail %s %i %o
+MimeType=image/vnd.adobe.photoshop;application/x-photoshop;application/photoshop;image/x-psd;image/psd;
