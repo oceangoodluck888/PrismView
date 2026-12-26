@@ -1,6 +1,6 @@
 {
   "productName": "PrismView",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "identifier": "com.prismview.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",

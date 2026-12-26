@@ -189,7 +189,7 @@ dependencies = [
 
 [[package]]
 name = "prismview_psd_thumb"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "image",
  "windows",

@@ -1,6 +1,6 @@
 [package]
 name = "imagetools"
-version = "1.0.3"
+version = "1.0.4"
 description = "High-performance cross-platform desktop image and PSD browser"
 edition = "2021"
 default-run = "imagetools"

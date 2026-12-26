@@ -118,13 +118,19 @@ export const LightboxViewer: React.FC<LightboxViewerProps> = ({
         });
     }
 
-    // Neighbor preloading with matching preview dimensions so WebView2 cache hits cleanly
-    const neighbors = [items[index - 1], items[index + 1]].filter(Boolean);
-    for (const nb of neighbors) {
-      const pre = new Image();
-      pre.src = nb.isPsd
-        ? psdPreviewUrl(nb.path, BASE_PREVIEW_MAX, BASE_PREVIEW_MAX, cacheVersion)
-        : rawImageUrl(nb.path, cacheVersion);
+    // Wrap-around neighbor preloading with matching preview dimensions so WebView2 cache hits cleanly
+    if (items.length > 1) {
+      const prevIdx = (index - 1 + items.length) % items.length;
+      const nextIdx = (index + 1) % items.length;
+      const neighbors =
+        prevIdx === nextIdx ? [items[prevIdx]] : [items[prevIdx], items[nextIdx]];
+      for (const nb of neighbors) {
+        if (!nb) continue;
+        const pre = new Image();
+        pre.src = nb.isPsd
+          ? psdPreviewUrl(nb.path, BASE_PREVIEW_MAX, BASE_PREVIEW_MAX, cacheVersion)
+          : rawImageUrl(nb.path, cacheVersion);
+      }
     }
 
     return () => {
@@ -186,11 +192,13 @@ export const LightboxViewer: React.FC<LightboxViewerProps> = ({
   }, []);
 
   const goPrev = useCallback(() => {
-    if (index > 0) onIndexChange(index - 1);
-  }, [index, onIndexChange]);
+    if (items.length <= 1) return;
+    onIndexChange((index - 1 + items.length) % items.length);
+  }, [index, items.length, onIndexChange]);
 
   const goNext = useCallback(() => {
-    if (index < items.length - 1) onIndexChange(index + 1);
+    if (items.length <= 1) return;
+    onIndexChange((index + 1) % items.length);
   }, [index, items.length, onIndexChange]);
 
   useEffect(() => {
@@ -547,9 +555,10 @@ export const LightboxViewer: React.FC<LightboxViewerProps> = ({
         onMouseLeave={handleMouseUp}
         onDoubleClick={handleDoubleClick}
       >
-        {index > 0 && (
+        {items.length > 1 && (
           <button
             className="lightbox-nav prev"
+            title={index === 0 ? "上一张：跳转到最后一张 (←)" : "上一张 (←)"}
             onClick={(e) => {
               e.stopPropagation();
               goPrev();
@@ -675,9 +684,10 @@ export const LightboxViewer: React.FC<LightboxViewerProps> = ({
           )}
         </div>
 
-        {index < items.length - 1 && (
+        {items.length > 1 && (
           <button
             className="lightbox-nav next"
+            title={index === items.length - 1 ? "下一张：回到第一张 (→)" : "下一张 (→)"}
             onClick={(e) => {
               e.stopPropagation();
               goNext();
